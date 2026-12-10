@@ -74,7 +74,14 @@ docker compose -p "$PROJECT_NAME" down
 # Optionally remove project images
 if [ "$REMOVE_IMAGE" = true ]; then
     echo "Searching for images with tag: $TAG..."
-    IMAGE_IDS=$(docker images --format "{{.ID}} {{.Tag}}" | grep "${TAG}" | awk '{print $1}')
+    # Exact match on the :TAG suffix. A substring grep made TAG=v1.0.7 select
+    # v1.0.70 through v1.0.79 as well, and --remove-images runs mid-deploy.
+    IMAGE_IDS=$(docker images --format "{{.ID}} {{.Repository}}:{{.Tag}}" |
+        while read -r id ref; do
+            case "$ref" in
+            *":${TAG}") printf '%s\n' "$id" ;;
+            esac
+        done | sort -u)
 
     if [ -z "$IMAGE_IDS" ]; then
         echo "No images found with tag: $TAG."
