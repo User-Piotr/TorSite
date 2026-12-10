@@ -139,7 +139,6 @@ services:
       sh -c "
       chown -R 100:101 /var/lib/tor/hidden_service && \
       chmod 700 /var/lib/tor/hidden_service && \
-      rm -f /run/app/sock && \
       chown -R 100:101 /run/app && \
       chmod 775 /run/app
       "
