@@ -43,6 +43,27 @@ if [ "$(id -u)" != "0" ]; then
     exit 1
 fi
 
+SOCKET_DIRECTORY="${SCRIPT_DIR}/shared"
+
+# Runs on every exit path: as the last block under `set -e` it was skipped by
+# any earlier failure, leaving the socket for startup.sh to trip over. Guarded
+# on the containers being gone — unlinking a live socket does not stop nginx,
+# it just detaches the path and leaves it serving nobody.
+cleanup_socket_dir() {
+    if docker compose -p "$PROJECT_NAME" ps -q 2>/dev/null | grep -q .; then
+        echo "Containers still running; leaving ${SOCKET_DIRECTORY} untouched."
+        return
+    fi
+
+    if [ -d "$SOCKET_DIRECTORY" ]; then
+        rm -rf "${SOCKET_DIRECTORY:?}"/*
+        echo "Socket directory cleaned."
+    else
+        echo "Socket directory does not exist. No need to clean."
+    fi
+}
+trap cleanup_socket_dir EXIT
+
 # Stop docker-compose services
 echo "Shutting down Docker services..."
 docker compose -p "$PROJECT_NAME" down
@@ -50,7 +71,13 @@ docker compose -p "$PROJECT_NAME" down
 # Optionally remove project images
 if [ "$REMOVE_IMAGE" = true ]; then
     echo "Searching for images with tag: $TAG..."
-    IMAGE_IDS=$(docker images --format "{{.ID}} {{.Tag}}" | grep "${TAG}" | awk '{print $1}')
+    # Exact :TAG suffix match; a substring grep made v1.0.7 select v1.0.70-79.
+    IMAGE_IDS=$(docker images --format "{{.ID}} {{.Repository}}:{{.Tag}}" |
+        while read -r id ref; do
+            case "$ref" in
+            *":${TAG}") printf '%s\n' "$id" ;;
+            esac
+        done | sort -u)
 
     if [ -z "$IMAGE_IDS" ]; then
         echo "No images found with tag: $TAG."
@@ -59,17 +86,6 @@ if [ "$REMOVE_IMAGE" = true ]; then
         echo "$IMAGE_IDS" | xargs -r docker rmi -f
         echo "Images with tag: $TAG removed."
     fi
-fi
-
-# Clean up socket directory
-echo "Cleaning up socket directory..."
-SOCKET_DIRECTORY="shared"
-if [ -d "$SOCKET_DIRECTORY" ]; then
-    # Remove the socket directory or its contents
-    rm -rf "${SOCKET_DIRECTORY:?}"/*
-    echo "Socket directory cleaned."
-else
-    echo "Socket directory does not exist. No need to clean."
 fi
 
 echo "All services stopped and cleaned up successfully!"

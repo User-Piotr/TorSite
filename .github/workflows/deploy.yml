@@ -35,6 +35,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Dockerfile.nginx builds FROM dhi.io, which refuses anonymous pulls
+      # with a 401. Needed before the nginx build step, not for the others.
+      - name: Log in to Docker Hardened Images
+        uses: docker/login-action@v4
+        with:
+          registry: dhi.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - name: Extract metadata
         id: meta
         run: |
@@ -90,7 +99,6 @@ jobs:
             ${{ steps.meta.outputs.image_prefix }}/nginx:${{ steps.meta.outputs.tag }}
             ${{ steps.meta.outputs.image_prefix }}/nginx:latest
           build-args: |
-            NGINX_VERSION=1.30.9
             HUGO_BASEURL=http://${{ vars.ONION_ADDRESS }}
           cache-from: type=gha,scope=nginx
           cache-to: type=gha,scope=nginx,mode=max
@@ -129,7 +137,7 @@ jobs:
       - name: Shutdown and prepare domain
         run: |
           make install
-          sudo ./shutdown.sh --remove-images || true
+          sudo ./shutdown.sh --remove-images
           sudo chown -R $(whoami):$(whoami) domain/ 2>/dev/null || true
 
       - name: Inject HS keys
