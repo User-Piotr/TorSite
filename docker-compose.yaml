@@ -292,8 +292,12 @@ services:
       test: ["CMD", "/usr/local/bin/nginx-healthcheck"]
       interval: 30s
       timeout: 10s
+      start_period: 30s
       retries: 3
     labels:
+      # Lets autoheal restart nginx when it stops serving. An unlinked socket
+      # leaves nginx up but unreachable, so the restart policy never fires.
+      - "autoheal=true"
       - "com.octo.service=nginx"
       - "com.octo.version=${VERSION:-dev}"
 
