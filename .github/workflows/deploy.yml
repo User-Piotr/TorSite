@@ -137,7 +137,7 @@ jobs:
       - name: Shutdown and prepare domain
         run: |
           make install
-          sudo ./shutdown.sh --remove-images || true
+          sudo ./shutdown.sh --remove-images
           sudo chown -R $(whoami):$(whoami) domain/ 2>/dev/null || true
 
       - name: Inject HS keys

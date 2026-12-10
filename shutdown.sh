@@ -43,6 +43,30 @@ if [ "$(id -u)" != "0" ]; then
     exit 1
 fi
 
+SOCKET_DIRECTORY="${SCRIPT_DIR}/shared"
+
+# Runs on every exit path, not just the happy one. With `set -e` this used to
+# be the last block in the script, so any earlier failure skipped it and left
+# the socket behind for the next startup.sh to trip over.
+#
+# Guarded on the containers actually being gone: unlinking a socket that nginx
+# is still listening on does not stop nginx, it just detaches the path and
+# leaves the container up and serving nobody.
+cleanup_socket_dir() {
+    if docker compose -p "$PROJECT_NAME" ps -q 2>/dev/null | grep -q .; then
+        echo "Containers still running; leaving ${SOCKET_DIRECTORY} untouched."
+        return
+    fi
+
+    if [ -d "$SOCKET_DIRECTORY" ]; then
+        rm -rf "${SOCKET_DIRECTORY:?}"/*
+        echo "Socket directory cleaned."
+    else
+        echo "Socket directory does not exist. No need to clean."
+    fi
+}
+trap cleanup_socket_dir EXIT
+
 # Stop docker-compose services
 echo "Shutting down Docker services..."
 docker compose -p "$PROJECT_NAME" down
@@ -59,17 +83,6 @@ if [ "$REMOVE_IMAGE" = true ]; then
         echo "$IMAGE_IDS" | xargs -r docker rmi -f
         echo "Images with tag: $TAG removed."
     fi
-fi
-
-# Clean up socket directory
-echo "Cleaning up socket directory..."
-SOCKET_DIRECTORY="shared"
-if [ -d "$SOCKET_DIRECTORY" ]; then
-    # Remove the socket directory or its contents
-    rm -rf "${SOCKET_DIRECTORY:?}"/*
-    echo "Socket directory cleaned."
-else
-    echo "Socket directory does not exist. No need to clean."
 fi
 
 echo "All services stopped and cleaned up successfully!"
