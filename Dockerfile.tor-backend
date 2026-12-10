@@ -1,6 +1,6 @@
 #####################################################################
 
-FROM alpine:3.22.0
+FROM alpine:3.24.4
 
 LABEL maintainer="Piotr K."
 LABEL version="1.0"
@@ -9,12 +9,12 @@ LABEL vendor=""
 
 # Install required packages
 RUN apk add --no-cache \
-    python3=3.12.14-r0 \
-    py3-pip=25.1.1-r0 \
-    py3-virtualenv=20.31.2-r0 \
-    tor=0.4.9.11-r0 \
+    python3=3.14.11-r0 \
+    py3-pip=26.1.2-r1 \
+    py3-virtualenv=21.3.3-r0 \
+    tor=0.4.9.18-r0 \
     acl=2.3.2-r1 \
-    lyrebird=0.6.1-r6
+    lyrebird=0.8.1-r7
 
 # Create a virtual environment
 RUN virtualenv /venv
@@ -36,7 +36,8 @@ RUN /venv/bin/pip install \
 #
 # The nyx package uses getargspec and is no longer maintained. Therefore, I decided to replace
 # the function name instead of creating a new package or forking the project.
-RUN find /venv/lib/python3.12/site-packages/nyx -type f -exec sed -i 's/getargspec/getfullargspec/g' {} \;
+RUN SP="$(/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" && \
+    find "$SP/nyx" -type f -exec sed -i 's/getargspec/getfullargspec/g' {} \;
 
 # Replace SafeConfigParser with ConfigParser
 #
@@ -46,7 +47,8 @@ RUN find /venv/lib/python3.12/site-packages/nyx -type f -exec sed -i 's/getargsp
 #
 # The vanguards package still references SafeConfigParser, which is obsolete. To keep the package
 # functional with Python 3.12, SafeConfigParser references are updated to ConfigParser.
-RUN find /venv/lib/python3.12/site-packages/vanguards -type f -exec sed -i 's/SafeConfigParser/ConfigParser/g' {} \;
+RUN SP="$(/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" && \
+    find "$SP/vanguards" -type f -exec sed -i 's/SafeConfigParser/ConfigParser/g' {} \;
 
 # Replace readfp with read_file
 #
@@ -56,7 +58,8 @@ RUN find /venv/lib/python3.12/site-packages/vanguards -type f -exec sed -i 's/Sa
 #
 # The vanguards package still uses readfp, which is incompatible with Python 3.12. To ensure
 # continued functionality, the readfp references are updated to read_file.
-RUN find /venv/lib/python3.12/site-packages/vanguards -type f -exec sed -i 's/readfp/read_file/g' {} \;
+RUN SP="$(/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" && \
+    find "$SP/vanguards" -type f -exec sed -i 's/readfp/read_file/g' {} \;
 
 # Copy the scripts
 COPY ./bin/tor/get_tor_connection_status.py /etc/tor/scripts/get_tor_connection_status.py

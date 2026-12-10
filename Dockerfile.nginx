@@ -1,15 +1,15 @@
 #####################################################################
 
 # Use the Nginx image to build the module
-ARG VERSION=1.27.5-alpine3.21
+ARG VERSION=1.30.9-alpine3.24
 FROM nginx:${VERSION} AS builder
 
 # Set the Nginx version
-ARG NGINX_VERSION=1.27.5
+ARG NGINX_VERSION=1.30.9
 ENV NGINX_VERSION=${NGINX_VERSION}
 
 # Set the headers-more module version
-ENV MORE_HEADERS_VERSION=0.39
+ENV MORE_HEADERS_VERSION=0.42
 ENV MORE_HEADERS_GITREPO=openresty/headers-more-nginx-module
 
 # Download sources
@@ -18,22 +18,22 @@ RUN wget -q "https://nginx.org/download/nginx-${NGINX_VERSION}.tar.gz" -O nginx.
 
 # For latest build deps, see https://github.com/nginxinc/docker-nginx/blob/master/mainline/alpine/Dockerfile
 RUN apk add --no-cache --virtual .build-deps \
-    gcc=14.2.0-r4\
-    musl-dev=1.2.5-r11 \
-    make=4.4.1-r2 \
-    openssl-dev=3.3.7-r0 \
-    pcre-dev=8.45-r3 \
-    zlib-dev=1.3.2-r0 \
-    linux-headers=6.6-r1 \
-    libxslt-dev=1.1.42-r2 \
-    gd-dev=2.3.3-r9 \
-    geoip-dev=1.6.12-r5 \
-    perl-dev=5.40.4-r0 \
-    libedit-dev=20240808.3.1-r0 \
-    mercurial=6.9.5-r0 \
-    bash=5.2.37-r0 \
-    alpine-sdk=1.1-r0 \
-    findutils=4.10.0-r0
+    gcc=15.2.0-r5 \
+    musl-dev=1.2.6-r3 \
+    make=4.4.1-r4 \
+    openssl-dev=3.5.10-r0 \
+    pcre2-dev=10.49-r0 \
+    zlib-dev=1.4-r0 \
+    linux-headers=7.0.0-r1 \
+    libxslt-dev=1.1.43-r4 \
+    gd-dev=2.3.3-r10 \
+    geoip-dev=1.6.12-r6 \
+    perl-dev=5.42.3-r0 \
+    libedit-dev=20260508.3.1-r1 \
+    mercurial=7.2.6-r0 \
+    bash=5.3.9-r1 \
+    alpine-sdk=1.1-r1 \
+    findutils=4.10.0-r1
 
 SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
 
@@ -59,11 +59,11 @@ COPY ./hugo /src/
 RUN hugo --minify --enableGitInfo --baseURL="${HUGO_BASEURL}"
 
 # Use the Nginx image
-ARG VERSION=1.27.5-alpine3.21
+ARG VERSION=1.30.9-alpine3.24
 FROM nginx:${VERSION}
 
 # Set the Nginx version
-ARG NGINX_VERSION=1.27.5
+ARG NGINX_VERSION=1.30.9
 ENV NGINX_VERSION=${NGINX_VERSION}
 
 LABEL maintainer="Piotr K."
@@ -85,6 +85,12 @@ COPY ./conf/hugo.conf /etc/nginx/conf.d/
 RUN mkdir -p /var/cache/nginx /var/run/nginx /var/log/nginx && \
     chown -R nginx:nginx /var/cache/nginx /var/run/nginx /var/log/nginx && \
     chmod -R 775 /var/run/nginx
+
+# Drop a stale /run/app/sock before nginx binds it — see the script header.
+# Runs via the base image's /docker-entrypoint.d/ hook, so it fires on every
+# start path, including a bare `docker start` that never re-runs init-permissions.
+COPY ./scripts/05-clean-stale-socket.sh /docker-entrypoint.d/05-clean-stale-socket.sh
+RUN chmod +x /docker-entrypoint.d/05-clean-stale-socket.sh
 
 # Expose the directory to link with the Unix socket
 VOLUME /run/app/

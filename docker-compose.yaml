@@ -119,7 +119,7 @@ services:
       retries: 9
 
   init-permissions:
-    image: alpine:3.22.0
+    image: alpine:3.24.4
     container_name: init-permissions
     profiles:
       - backend
@@ -139,6 +139,7 @@ services:
       sh -c "
       chown -R 100:101 /var/lib/tor/hidden_service && \
       chmod 700 /var/lib/tor/hidden_service && \
+      rm -f /run/app/sock && \
       chown -R 100:101 /run/app && \
       chmod 775 /run/app
       "
@@ -267,7 +268,7 @@ services:
       dockerfile: Dockerfile.nginx
       args:
         - HUGO_BASEURL=http://${ONION_ADDRESS:-localhost:80}
-        - NGINX_VERSION=1.27.5
+        - NGINX_VERSION=1.30.9
     <<: [*tor-hardening, *restart]
     tmpfs:
       - /var/cache/nginx:noexec,nosuid,nodev,size=50m,uid=101,gid=101,mode=1777
