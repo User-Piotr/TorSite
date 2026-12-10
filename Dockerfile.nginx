@@ -1,102 +1,109 @@
 #####################################################################
+# Docker Hardened Images. The runtime variant is distroless: uid 65532,
+# no package manager, no curl, busybox-only userland. Anything that needs
+# tooling happens in a build stage and gets copied in.
 
-# Use the Nginx image to build the module
-ARG VERSION=1.30.9-alpine3.24
-FROM nginx:${VERSION} AS builder
+ARG DHI_NGINX=1.30-alpine3.24
 
-# Set the Nginx version
-ARG NGINX_VERSION=1.30.9
-ENV NGINX_VERSION=${NGINX_VERSION}
+#####################################################################
+# headers-more, built against the exact nginx the runtime ships.
+FROM dhi.io/nginx:${DHI_NGINX}-dev AS builder
 
-# Set the headers-more module version
 ENV MORE_HEADERS_VERSION=0.42
 ENV MORE_HEADERS_GITREPO=openresty/headers-more-nginx-module
 
-# Download sources
-RUN wget -q "https://nginx.org/download/nginx-${NGINX_VERSION}.tar.gz" -O nginx.tar.gz && \
-    wget -q "https://github.com/${MORE_HEADERS_GITREPO}/archive/v${MORE_HEADERS_VERSION}.tar.gz" -O extra_module.tar.gz
+USER 0
 
-# For latest build deps, see https://github.com/nginxinc/docker-nginx/blob/master/mainline/alpine/Dockerfile
+# Deliberately unpinned, unlike the rest of this repo: these are throwaway
+# build deps that never reach the final image, and DHI repackages its apk
+# repo on a 7-day patch SLA, so pinned revisions disappear and break the
+# build. What ships is pinned — the base image tag and the module version.
+#
+# Kept to the minimum on purpose. gd-dev/geoip-dev/perl-dev/libxslt-dev drag
+# in an X11 chain whose xcb-proto wants python3~3.14, while DHI's own apk repo
+# offers python 3.15 — apk cannot satisfy both and the install aborts. The
+# configure args that need those libraries are stripped below instead.
 RUN apk add --no-cache --virtual .build-deps \
-    gcc=15.2.0-r5 \
-    musl-dev=1.2.6-r3 \
-    make=4.4.1-r4 \
-    openssl-dev=3.5.10-r0 \
-    pcre2-dev=10.49-r0 \
-    zlib-dev=1.4-r0 \
-    linux-headers=7.0.0-r1 \
-    libxslt-dev=1.1.43-r4 \
-    gd-dev=2.3.3-r10 \
-    geoip-dev=1.6.12-r6 \
-    perl-dev=5.42.3-r0 \
-    libedit-dev=20260508.3.1-r1 \
-    mercurial=7.2.6-r0 \
-    bash=5.3.9-r1 \
-    alpine-sdk=1.1-r1 \
-    findutils=4.10.0-r1
+    gcc musl-dev make linux-headers \
+    pcre2-dev zlib-dev openssl-dev
 
-SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
+# The nginx version is read from the base image rather than pinned a second
+# time. A pinned copy drifts from the binary it has to match and yields a
+# module that is "not binary compatible" — a crash loop that only surfaces in
+# production. CONFARGS is reused for signature compatibility, minus two groups:
+# DHI's own --add-dynamic-module entries, which point at njs/brotli/
+# uploadprogress/vts source trees that do not exist in this stage, and the
+# --with-*=dynamic modules, which ship as separate .so files and would only
+# pull build dependencies we cannot install (see above). `nginx -t` in the
+# final stage is the gate that proves the result still loads.
+RUN set -eu; \
+    NGINX_VERSION="$(nginx -v 2>&1 | sed -n 's|.*nginx/||p')"; \
+    echo "building headers-more ${MORE_HEADERS_VERSION} against nginx ${NGINX_VERSION}"; \
+    wget -q "https://nginx.org/download/nginx-${NGINX_VERSION}.tar.gz" -O nginx.tar.gz; \
+    wget -q "https://github.com/${MORE_HEADERS_GITREPO}/archive/v${MORE_HEADERS_VERSION}.tar.gz" -O extra_module.tar.gz; \
+    mkdir -p /usr/src/nginx /usr/src/extra_module /modules; \
+    tar -zxC /usr/src/nginx -f nginx.tar.gz; \
+    tar -xzC /usr/src/extra_module -f extra_module.tar.gz; \
+    cd "/usr/src/nginx/nginx-${NGINX_VERSION}"; \
+    CONFARGS="$(nginx -V 2>&1 | sed -n -e 's/^.*arguments: //p' \
+        | sed -e 's#--add-dynamic-module=[^ ]*##g' \
+              -e 's#--with-[a-z_]*=dynamic##g' \
+              -e 's#--with-perl_modules_path=[^ ]*##g')"; \
+    sh -c "./configure --with-compat $CONFARGS --add-dynamic-module=/usr/src/extra_module/*"; \
+    make modules; \
+    cp objs/ngx_http_headers_more_filter_module.so /modules/
 
-RUN rm -rf /usr/src/nginx /usr/src/extra_module && mkdir -p /usr/src/nginx /usr/src/extra_module && \
-    tar -zxC /usr/src/nginx -f nginx.tar.gz && \
-    tar -xzC /usr/src/extra_module -f extra_module.tar.gz
+#####################################################################
+# Static liveness probe. The runtime has no curl and busybox nc cannot
+# speak AF_UNIX, so the probe is a dependency-free binary.
+FROM golang:1.27.5-alpine3.24 AS healthcheck
 
-WORKDIR /usr/src/nginx/nginx-${NGINX_VERSION}
+WORKDIR /src
+COPY ./bin/nginx/go.mod ./bin/nginx/healthcheck.go ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /nginx-healthcheck .
 
-# Reuse same cli arguments as the nginx:alpine image used to build
-RUN CONFARGS=$(nginx -V 2>&1 | sed -n -e 's/^.*arguments: //p') && \
-    sh -c "./configure --with-compat $CONFARGS --add-dynamic-module=/usr/src/extra_module/*" && make modules
-
+#####################################################################
 # Use the Hugo image to build the site
 FROM hugomods/hugo:exts AS hugo
 
-# Base URL
 ARG HUGO_BASEURL=
 ENV HUGO_BASEURL=${HUGO_BASEURL}
 
-# Build site
 COPY ./hugo /src/
 RUN hugo --minify --enableGitInfo --baseURL="${HUGO_BASEURL}"
 
-# Use the Nginx image
-ARG VERSION=1.30.9-alpine3.24
-FROM nginx:${VERSION}
-
-# Set the Nginx version
-ARG NGINX_VERSION=1.30.9
-ENV NGINX_VERSION=${NGINX_VERSION}
+#####################################################################
+FROM dhi.io/nginx:${DHI_NGINX}
 
 LABEL maintainer="Piotr K."
 LABEL version="1.0"
 LABEL description=""
 LABEL vendor=""
 
-# Copy the generated files to keep the image as small as possible.
-COPY --from=builder /usr/src/nginx/nginx-${NGINX_VERSION}/objs/*_module.so /etc/nginx/modules/
-COPY --from=builder /usr/sbin/nginx /usr/sbin/nginx
+# The runtime image defaults to uid 65532, which cannot write /etc/nginx.
+USER 0
+
+COPY --from=builder /modules/ngx_http_headers_more_filter_module.so /etc/nginx/modules/
+COPY --from=healthcheck /nginx-healthcheck /usr/local/bin/nginx-healthcheck
 COPY --from=hugo /src/public /site
 
-# Remove default configuration and add our custom configurations
-RUN rm /etc/nginx/conf.d/default.conf
+# DHI ships its own server blocks; ours replace them.
+RUN rm -f /etc/nginx/conf.d/default.conf /etc/nginx/conf.d/stream.conf
 COPY ./conf/nginx.conf /etc/nginx/nginx.conf
 COPY ./conf/hugo.conf /etc/nginx/conf.d/
+COPY ./scripts/nginx-entrypoint.sh /usr/local/bin/nginx-entrypoint.sh
 
-# Ensure necessary directories and permissions
-RUN mkdir -p /var/cache/nginx /var/run/nginx /var/log/nginx && \
-    chown -R nginx:nginx /var/cache/nginx /var/run/nginx /var/log/nginx && \
-    chmod -R 775 /var/run/nginx
+RUN chmod +x /usr/local/bin/nginx-entrypoint.sh /usr/local/bin/nginx-healthcheck
 
-# Drop a stale /run/app/sock before nginx binds it — see the script header.
-# Runs via the base image's /docker-entrypoint.d/ hook, so it fires on every
-# start path, including a bare `docker start` that never re-runs init-permissions.
-COPY ./scripts/05-clean-stale-socket.sh /docker-entrypoint.d/05-clean-stale-socket.sh
-RUN chmod +x /docker-entrypoint.d/05-clean-stale-socket.sh
+# Fail the build, not production, if the module and the binary disagree.
+# `nginx -t` really does bind the listening sockets, so the mount point has to
+# exist for the test to get as far as loading the module. nginx unlinks the
+# socket again when the test closes it.
+RUN mkdir -p /run/app && chown 65532:65532 /run/app && nginx -t
 
 # Expose the directory to link with the Unix socket
 VOLUME /run/app/
 
-# Run as non-root user
-USER nginx
+USER 65532
 
-# Set the entrypoint
-CMD ["nginx", "-g", "daemon off;"]
+ENTRYPOINT ["/usr/local/bin/nginx-entrypoint.sh"]
