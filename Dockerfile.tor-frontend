@@ -18,45 +18,12 @@ RUN /venv/bin/pip install \
     vanguards==0.3.1 \
     configparser==7.0.0
 
-# Replace getargspec with getfullargspec
-#
-# As per Python 3.11 release notes, getargspec has been removed and replaced by getfullargspec.
-# Reference: https://docs.python.org/3.11/whatsnew/3.11.html#removed
-#
-# The nyx package uses getargspec and is no longer maintained. Therefore, I decided to replace
-# the function name instead of creating a new package or forking the project.
-RUN SP="$(/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" && \
-    find "$SP/nyx" -type f -exec sed -i 's/getargspec/getfullargspec/g' {} \;
-
-# Escape the bracket in nyx/curses.py's ANSI regex
-#
-# re.compile('\x1B\[...) — \[ is an invalid escape: a warning on 3.12+ and a
-# SyntaxError in a future Python. A raw string would break \x1B, so only the
-# bracket can be escaped.
-RUN SP="$(/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" && \
-    sed -i "s/re.compile('\\\\x1B\\\\\[/re.compile('\\\\x1B\\\\\\\\[/" "$SP/nyx/curses.py"
-
-# Replace SafeConfigParser with ConfigParser
-#
-# Starting with Python 3.2, SafeConfigParser was deprecated and later removed in Python 3.12.
-# The shorter and recommended class name is now ConfigParser.
-# Reference: https://docs.python.org/3/whatsnew/3.12.html
-#
-# The vanguards package still references SafeConfigParser, which is obsolete. To keep the package
-# functional with Python 3.12, SafeConfigParser references are updated to ConfigParser.
-RUN SP="$(/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" && \
-    find "$SP/vanguards" -type f -exec sed -i 's/SafeConfigParser/ConfigParser/g' {} \;
-
-# Replace readfp with read_file
-#
-# As of Python 3.12, the readfp method, which was a part of the configparser.ConfigParser class,
-# has been deprecated and removed. The recommended method to use now is read_file()
-# Reference: https://docs.python.org/3/whatsnew/3.12.html
-#
-# The vanguards package still uses readfp, which is incompatible with Python 3.12. To ensure
-# continued functionality, the readfp references are updated to read_file.
-RUN SP="$(/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" && \
-    find "$SP/vanguards" -type f -exec sed -i 's/readfp/read_file/g' {} \;
+# Patch nyx and vanguards for the current interpreter. Both were last released
+# in 2020. The script asserts every replacement, so a changed upstream fails
+# the build instead of shipping silently unpatched.
+COPY ./bin/tor/patch_unmaintained_deps.py /tmp/patch_unmaintained_deps.py
+RUN /venv/bin/python /tmp/patch_unmaintained_deps.py && \
+    rm /tmp/patch_unmaintained_deps.py
 
 RUN git clone https://gitlab.torproject.org/tpo/core/onionbalance.git && \
     cd onionbalance && \
