@@ -45,13 +45,10 @@ fi
 
 SOCKET_DIRECTORY="${SCRIPT_DIR}/shared"
 
-# Runs on every exit path, not just the happy one. With `set -e` this used to
-# be the last block in the script, so any earlier failure skipped it and left
-# the socket behind for the next startup.sh to trip over.
-#
-# Guarded on the containers actually being gone: unlinking a socket that nginx
-# is still listening on does not stop nginx, it just detaches the path and
-# leaves the container up and serving nobody.
+# Runs on every exit path: as the last block under `set -e` it was skipped by
+# any earlier failure, leaving the socket for startup.sh to trip over. Guarded
+# on the containers being gone — unlinking a live socket does not stop nginx,
+# it just detaches the path and leaves it serving nobody.
 cleanup_socket_dir() {
     if docker compose -p "$PROJECT_NAME" ps -q 2>/dev/null | grep -q .; then
         echo "Containers still running; leaving ${SOCKET_DIRECTORY} untouched."
@@ -74,8 +71,7 @@ docker compose -p "$PROJECT_NAME" down
 # Optionally remove project images
 if [ "$REMOVE_IMAGE" = true ]; then
     echo "Searching for images with tag: $TAG..."
-    # Exact match on the :TAG suffix. A substring grep made TAG=v1.0.7 select
-    # v1.0.70 through v1.0.79 as well, and --remove-images runs mid-deploy.
+    # Exact :TAG suffix match; a substring grep made v1.0.7 select v1.0.70-79.
     IMAGE_IDS=$(docker images --format "{{.ID}} {{.Repository}}:{{.Tag}}" |
         while read -r id ref; do
             case "$ref" in

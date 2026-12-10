@@ -1,7 +1,6 @@
 #####################################################################
-# Docker Hardened Images. The runtime variant is distroless: uid 65532,
-# no package manager, no curl, busybox-only userland. Anything that needs
-# tooling happens in a build stage and gets copied in.
+# Hardened base: distroless runtime, uid 65532, no package manager, no curl.
+# Anything needing tooling happens in a build stage and gets copied in.
 
 ARG DHI_NGINX=1.30-alpine3.24
 
@@ -14,28 +13,16 @@ ENV MORE_HEADERS_GITREPO=openresty/headers-more-nginx-module
 
 USER 0
 
-# Deliberately unpinned, unlike the rest of this repo: these are throwaway
-# build deps that never reach the final image, and DHI repackages its apk
-# repo on a 7-day patch SLA, so pinned revisions disappear and break the
-# build. What ships is pinned — the base image tag and the module version.
-#
-# Kept to the minimum on purpose. gd-dev/geoip-dev/perl-dev/libxslt-dev drag
-# in an X11 chain whose xcb-proto wants python3~3.14, while DHI's own apk repo
-# offers python 3.15 — apk cannot satisfy both and the install aborts. The
-# configure args that need those libraries are stripped below instead.
+# Unpinned unlike the rest of this repo: throwaway deps, and DHI rotates its
+# apk repo weekly. gd/geoip/perl/xslt-dev are left out — they pull an X11 chain
+# wanting python3~3.14 against DHI's 3.15. Their configure args go too.
 RUN apk add --no-cache --virtual .build-deps \
     gcc musl-dev make linux-headers \
     pcre2-dev zlib-dev openssl-dev
 
-# The nginx version is read from the base image rather than pinned a second
-# time. A pinned copy drifts from the binary it has to match and yields a
-# module that is "not binary compatible" — a crash loop that only surfaces in
-# production. CONFARGS is reused for signature compatibility, minus two groups:
-# DHI's own --add-dynamic-module entries, which point at njs/brotli/
-# uploadprogress/vts source trees that do not exist in this stage, and the
-# --with-*=dynamic modules, which ship as separate .so files and would only
-# pull build dependencies we cannot install (see above). `nginx -t` in the
-# final stage is the gate that proves the result still loads.
+# Version comes from the base image; a second pin drifts and yields a module
+# that is not binary compatible. CONFARGS minus DHI's --add-dynamic-module and
+# --with-*=dynamic args — their sources and deps are absent here.
 RUN set -eu; \
     NGINX_VERSION="$(nginx -v 2>&1 | sed -n 's|.*nginx/||p')"; \
     echo "building headers-more ${MORE_HEADERS_VERSION} against nginx ${NGINX_VERSION}"; \
@@ -54,8 +41,7 @@ RUN set -eu; \
     cp objs/ngx_http_headers_more_filter_module.so /modules/
 
 #####################################################################
-# Static liveness probe. The runtime has no curl and busybox nc cannot
-# speak AF_UNIX, so the probe is a dependency-free binary.
+# Static liveness probe: the runtime has no curl and busybox nc has no -U.
 FROM golang:1.27.5-alpine3.24 AS healthcheck
 
 WORKDIR /src
@@ -80,7 +66,7 @@ LABEL version="1.0"
 LABEL description=""
 LABEL vendor=""
 
-# The runtime image defaults to uid 65532, which cannot write /etc/nginx.
+# uid 65532 cannot write /etc/nginx.
 USER 0
 
 COPY --from=builder /modules/ngx_http_headers_more_filter_module.so /etc/nginx/modules/
@@ -95,10 +81,8 @@ COPY ./scripts/nginx-entrypoint.sh /usr/local/bin/nginx-entrypoint.sh
 
 RUN chmod +x /usr/local/bin/nginx-entrypoint.sh /usr/local/bin/nginx-healthcheck
 
-# Fail the build, not production, if the module and the binary disagree.
-# `nginx -t` really does bind the listening sockets, so the mount point has to
-# exist for the test to get as far as loading the module. nginx unlinks the
-# socket again when the test closes it.
+# Fails the build, not production, if module and binary disagree. -t really
+# binds, so the mount point must exist; nginx unlinks it again afterwards.
 RUN mkdir -p /run/app && chown 65532:65532 /run/app && nginx -t
 
 # Expose the directory to link with the Unix socket

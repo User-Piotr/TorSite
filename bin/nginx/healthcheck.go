@@ -1,10 +1,6 @@
-// Liveness probe for the nginx container.
-//
-// The old healthcheck shelled out to `curl -I --fail --unix-socket`. The
-// hardened runtime image ships neither curl nor a netcat that speaks AF_UNIX
-// (busybox nc has no -U), and it has no package manager to add one. A static
-// binary with no shared-library dependencies is the only thing that still
-// works there, so the probe is compiled in a build stage and copied in.
+// Liveness probe for the nginx container, replacing `curl -I --unix-socket`.
+// The hardened runtime has no curl, no package manager, and busybox nc has no
+// -U, so the probe has to be a dependency-free static binary.
 package main
 
 import (

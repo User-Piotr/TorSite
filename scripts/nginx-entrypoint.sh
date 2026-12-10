@@ -1,14 +1,8 @@
 #!/bin/sh
-# nginx never unlinks a pre-existing unix listening socket: bind() returns
-# EADDRINUSE, the master retries five times and exits 1. /run/app is a bind
-# mount, so a sock left behind by an unclean stop (SIGKILL past the grace
-# period, host reset, OOM) survives and wedges the container into a permanent
-# restart loop.
-#
-# On the Docker Hub image this lived in /docker-entrypoint.d/. The hardened
-# image runs nginx directly with no entrypoint hook directory, so the cleanup
-# has to be the entrypoint. This container is the only process that ever
-# listens on the socket, so a file present here is always stale.
+# nginx does not unlink a pre-existing unix socket: bind() returns EADDRINUSE
+# and it exits 1, so a sock surviving an unclean stop wedges the container in a
+# restart loop. The hardened image has no /docker-entrypoint.d, so the cleanup
+# is the entrypoint. Nothing else listens here, so a leftover is always stale.
 
 set -eu
 
