@@ -199,6 +199,7 @@ services:
       start_interval: 5s
       retries: 3
     labels:
+      - "autoheal=true"
       - "com.octo.service=onionbalance"
       - "com.octo.version=${VERSION:-dev}"
 
@@ -251,6 +252,7 @@ services:
       start_period: 180s
       retries: 5
     labels:
+      - "autoheal=true"
       - "com.octo.service=tor"
       - "com.octo.version=${VERSION:-dev}"
 
@@ -399,7 +401,12 @@ services:
       test: ["CMD-SHELL", "curl -sf http://localhost:3001 || exit 1"]
       interval: 30s
       timeout: 10s
+      start_period: 60s
       retries: 3
+    labels:
+      - "autoheal=true"
+      - "com.octo.service=kuma"
+      - "com.octo.version=${VERSION:-dev}"
 
   tor-proxy:
     image: ${IMAGE_PREFIX:-ghcr.io/user-piotr/torsite}/tor-proxy:${TAG:-latest}
@@ -435,6 +442,7 @@ services:
       start_period: 180s
       retries: 5
     labels:
+      - "autoheal=true"
       - "com.octo.service=proxy"
       - "com.octo.version=${VERSION:-dev}"
 
