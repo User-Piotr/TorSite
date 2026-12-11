@@ -50,7 +50,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /nginx-healthcheck .
 
 #####################################################################
 # Use the Hugo image to build the site
-FROM hugomods/hugo:exts AS hugo
+FROM hugomods/hugo:exts-0.154.5@sha256:dcbc5b53c4e53bb74a7c986caf58a3954395a1e9d8dc9bb492f2c610a7cf6eb0 AS hugo
 
 ARG HUGO_BASEURL=
 ENV HUGO_BASEURL=${HUGO_BASEURL}

@@ -27,15 +27,12 @@ RUN /venv/bin/pip install \
     stem==1.8.2 \
     configparser==7.0.0
 
-# Replace getargspec with getfullargspec
-#
-# As per Python 3.11 release notes, getargspec has been removed and replaced by getfullargspec.
-# Reference: https://docs.python.org/3.11/whatsnew/3.11.html#removed
-#
-# The nyx package uses getargspec and is no longer maintained. Therefore, I decided to replace
-# the function name instead of creating a new package or forking the project.
-RUN SP="$(/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" && \
-    find "$SP/nyx" -type f -exec sed -i 's/getargspec/getfullargspec/g' {} \;
+# Patch nyx and vanguards for the current interpreter. Both were last released
+# in 2020. The script asserts every replacement, so a changed upstream fails
+# the build instead of shipping silently unpatched.
+COPY ./bin/tor/patch_unmaintained_deps.py /tmp/patch_unmaintained_deps.py
+RUN /venv/bin/python /tmp/patch_unmaintained_deps.py && \
+    rm /tmp/patch_unmaintained_deps.py
 
 # Copy the scripts
 COPY ./bin/tor/get_tor_connection_status.py /etc/tor/scripts/get_tor_connection_status.py
