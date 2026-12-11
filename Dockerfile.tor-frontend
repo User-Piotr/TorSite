@@ -25,6 +25,7 @@ COPY ./bin/tor/patch_unmaintained_deps.py /tmp/patch_unmaintained_deps.py
 RUN /venv/bin/python /tmp/patch_unmaintained_deps.py && \
     rm /tmp/patch_unmaintained_deps.py
 
+# hadolint ignore=DL3003
 RUN git clone https://gitlab.torproject.org/tpo/core/onionbalance.git && \
     cd onionbalance && \
     git checkout 0.2.4 && \
@@ -57,6 +58,7 @@ RUN mkdir -p /var/lib/tor/hidden_service
 # Copy the scripts
 COPY ./bin/tor/get_tor_connection_status.py /etc/tor/scripts/get_tor_connection_status.py
 COPY ./bin/tor/get_tor_hidden_domain.py /etc/tor/scripts/get_tor_hidden_domain.py
+COPY ./bin/tor/get_frontend_status.py /etc/tor/scripts/get_frontend_status.py
 COPY ./bin/tor/scripts/entrypoint-frontend.sh /usr/local/bin/entrypoint.sh
 COPY ./bin/tor/scripts/wait-for-tor.sh /usr/local/bin/wait-for-tor.sh
 COPY ./conf/supervisord.conf /supervisor/supervisord.conf
@@ -69,7 +71,7 @@ RUN setfacl -d -m u:tor:rwx /tmp && \
     setfacl -m u:tor:rwx /tmp
 
 # Run Tor (non-daemon mode)
-USER tor
+USER 100:101
 
 # Specify custom entrypoint
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

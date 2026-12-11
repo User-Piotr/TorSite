@@ -11,11 +11,13 @@ FROM dhi.io/nginx:${DHI_NGINX}-dev AS builder
 ENV MORE_HEADERS_VERSION=0.42
 ENV MORE_HEADERS_GITREPO=openresty/headers-more-nginx-module
 
+# hadolint ignore=DL3002
 USER 0
 
 # Unpinned unlike the rest of this repo: throwaway deps, and DHI rotates its
 # apk repo weekly. gd/geoip/perl/xslt-dev are left out — they pull an X11 chain
 # wanting python3~3.14 against DHI's 3.15. Their configure args go too.
+# hadolint ignore=DL3018
 RUN apk add --no-cache --virtual .build-deps \
     gcc musl-dev make linux-headers \
     pcre2-dev zlib-dev openssl-dev
@@ -23,6 +25,9 @@ RUN apk add --no-cache --virtual .build-deps \
 # Version comes from the base image; a second pin drifts and yields a module
 # that is not binary compatible. CONFARGS minus DHI's --add-dynamic-module and
 # --with-*=dynamic args — their sources and deps are absent here.
+SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
+
+# hadolint ignore=DL3003
 RUN set -eu; \
     NGINX_VERSION="$(nginx -v 2>&1 | sed -n 's|.*nginx/||p')"; \
     echo "building headers-more ${MORE_HEADERS_VERSION} against nginx ${NGINX_VERSION}"; \
@@ -67,6 +72,7 @@ LABEL description=""
 LABEL vendor=""
 
 # uid 65532 cannot write /etc/nginx.
+# hadolint ignore=DL3002
 USER 0
 
 COPY --from=builder /modules/ngx_http_headers_more_filter_module.so /etc/nginx/modules/

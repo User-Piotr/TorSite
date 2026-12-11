@@ -17,7 +17,8 @@ ControlSocket /var/lib/tor/control
 ControlSocketsGroupWritable 1
 CookieAuthentication 1
 
-SocksPort 9050
+# onionbalance publishes over the control socket; nothing here needs SOCKS.
+SocksPort 0
 HTTPSProxy gluetun:8888
 
 # ── HIGH-THREAT: uncomment to enable VPN + obfs4 ─────────────────────────────

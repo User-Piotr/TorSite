@@ -35,7 +35,6 @@ HARDENING.md
 # AI assistant files
 .claude
 CLAUDE.md
-
 # Python bytecode
 __pycache__/
 *.pyc

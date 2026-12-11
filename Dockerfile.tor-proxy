@@ -38,6 +38,6 @@ RUN /venv/bin/python /tmp/patch_unmaintained_deps.py && \
 COPY ./bin/tor/get_tor_connection_status.py /etc/tor/scripts/get_tor_connection_status.py
 
 # Run Tor (non-daemon mode)
-USER tor
+USER 100:101
 
 CMD ["tor", "-f", "/etc/tor/torrc", "--RunAsDaemon", "0"]

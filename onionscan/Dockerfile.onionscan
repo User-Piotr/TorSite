@@ -1,39 +1,35 @@
 #####################################################################
+# OnionScan, run against a given .onion over its own tor instance.
 
-# Use the Go Alpine image
-FROM golang:alpine3.20
+FROM golang:1.27.5-alpine3.24
 
 LABEL maintainer="Piotr K."
 LABEL version="1.0"
 LABEL description=""
 LABEL vendor=""
 
-# Install Tor, git for go get, and necessary build tools
 RUN apk add --no-cache \
-    tor=0.4.8.12-r0 \
-    git=2.45.2-r0 \
-    gcc=13.2.1_git20240309-r0 \
-    musl-dev=1.2.5-r0 \
-    libexif-dev=0.6.24-r2 \
-    curl=8.9.0-r0
+    tor=0.4.9.18-r0 \
+    git=2.54.1-r0 \
+    gcc=15.2.0-r5 \
+    musl-dev=1.2.6-r3 \
+    libexif-dev=0.6.26-r0 \
+    curl=8.23.0-r0
 
-# Install OnionScan
-RUN go install github.com/CypherpunkSamurai/onionscan@latest
+# Pinned to a commit. Upstream s-rah/onionscan has no go.mod, so a modern
+# `go install` cannot build it; this fork added one and is the only route in.
+#
+# GOBIN puts the binary where an unprivileged user can reach it. The previous
+# layout left it in /root/go/bin, which is 0700, so the image shipped a tool
+# the container's own user could not execute.
+RUN GOBIN=/usr/local/bin go install \
+    github.com/CypherpunkSamurai/onionscan@164bc4213296e8dfdfc8d13b326387db37d1fb90
 
-# Add a Tor configuration file
 COPY torrc /etc/tor/torrc
-
-# Set the PATH to include the go bin directory
-ENV PATH="/root/go/bin:${PATH}"
-
-# Copy the entrypoint script into the container
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 
-# Make the script executable
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
-# Run Tor (non-daemon mode)
-USER tor
+USER 100:101
 
-# Specify custom entrypoint
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

@@ -52,7 +52,7 @@ RUN setfacl -d -m u:tor:rwx /tmp && \
 VOLUME /run/app/
 
 # Run Tor (non-daemon mode)
-USER tor
+USER 100:101
 
 # Specify custom entrypoint
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

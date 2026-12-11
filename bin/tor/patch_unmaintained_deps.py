@@ -22,14 +22,15 @@ SITE = Path(sysconfig.get_paths()["purelib"])
 # is why the ANSI entry carries the whole regex literal rather than just the
 # bracket: '\x1B\\[' does contain '\x1B\[' as a substring.
 PATCHES = (
-    ("nyx", "getargspec", "getfullargspec",
-     "removed in 3.11"),
-    ("nyx", r"re.compile('\x1B\[([0-9;]+)m')", r"re.compile('\x1B\\[([0-9;]+)m')",
-     r"\[ is an invalid escape, SyntaxError in a future Python"),
-    ("vanguards", "SafeConfigParser", "ConfigParser",
-     "removed in 3.12"),
-    ("vanguards", "readfp", "read_file",
-     "removed in 3.12"),
+    ("nyx", "getargspec", "getfullargspec", "removed in 3.11"),
+    (
+        "nyx",
+        r"re.compile('\x1B\[([0-9;]+)m')",
+        r"re.compile('\x1B\\[([0-9;]+)m')",
+        r"\[ is an invalid escape, SyntaxError in a future Python",
+    ),
+    ("vanguards", "SafeConfigParser", "ConfigParser", "removed in 3.12"),
+    ("vanguards", "readfp", "read_file", "removed in 3.12"),
 )
 
 
@@ -73,7 +74,9 @@ def main():
             continue
 
         patched, already = apply(pkg, old, new)
-        print(f"{pkg}: {old!r} -> {new!r}  patched={patched} already={already}  # {why}")
+        print(
+            f"{pkg}: {old!r} -> {new!r}  patched={patched} already={already}  # {why}"
+        )
 
         if patched:
             drop_bytecode(pkg)
