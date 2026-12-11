@@ -23,7 +23,7 @@ RUN virtualenv /venv
 ENV PATH="/venv/bin:${PATH}"
 
 # Install packages
-RUN /venv/bin/pip install \
+RUN /venv/bin/pip install --no-cache-dir \
     nyx==2.1.0 \
     stem==1.8.2 \
     vanguards==0.3.1 \
@@ -52,6 +52,18 @@ RUN setfacl -d -m u:tor:rwx /tmp && \
 VOLUME /run/app/
 
 # Run Tor (non-daemon mode)
+# pip is a build-time tool: nothing at runtime needs it, and its RECORD file is
+# written in filesystem order. Bytecode is generated once with hash-based
+# invalidation, which the import system never does on its own.
+RUN /venv/bin/pip uninstall --yes pip && \
+    find /venv -name __pycache__ -type d -prune -exec rm -rf {} + && \
+    /venv/bin/python -m compileall -q --invalidation-mode checked-hash /venv/lib && \
+    rm -f /venv/lib/python*/site-packages/__pycache__/_virtualenv.cpython-*.pyc
+
+# Build leftovers that would otherwise ship: pip/virtualenv caches and apk's
+# timestamped log. They were most of the reproducibility diff.
+RUN rm -rf /root/.cache /var/log/apk.log
+
 USER 100:101
 
 # Specify custom entrypoint

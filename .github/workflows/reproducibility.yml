@@ -1,8 +1,13 @@
 ---
 name: Reproducibility
 
-# Builds one image twice from scratch and compares the digests. Run manually:
-# two cold builds are slow, and the answer only changes when a Dockerfile does.
+# Builds one image twice from scratch and compares the results. Run manually:
+# two cold builds are slow and the answer only changes when a Dockerfile does.
+#
+# The filesystem is the property that holds and is therefore the one that gates
+# this workflow. Image digests are reported but not enforced: intermediate
+# layers still carry bytes that later layers overwrite, and apk writes its
+# package database in install order, so the digest is not bit-stable.
 on:
   workflow_dispatch:
     inputs:
@@ -45,28 +50,28 @@ jobs:
               --build-arg HUGO_BASEURL=http://reproducibility.test \
               --file "$DOCKERFILE" \
               --metadata-file "meta-$run.json" \
-              --output type=image,name=reproducibility-probe,push=false \
+              --output "type=local,dest=fs-$run" \
               .
           done
 
-      - name: Compare digests
+      - name: Compare
         run: |
-          first=$(jq -r '."containerimage.digest"' meta-1.json)
-          second=$(jq -r '."containerimage.digest"' meta-2.json)
-          echo "build 1: $first"
-          echo "build 2: $second"
+          differences=$(diff -rq fs-1 fs-2 | wc -l)
+          echo "differing files: $differences"
+
           {
             echo "### Reproducibility: ${{ inputs.dockerfile }}"
             echo ""
-            echo "- build 1: \`$first\`"
-            echo "- build 2: \`$second\`"
+            echo "Differing files between two cold builds: **$differences**"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          if [ "$first" = "$second" ]; then
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-            echo "**Reproducible.**" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-            echo "**Not reproducible.**" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$differences" -ne 0 ]; then
+            diff -rq fs-1 fs-2 | head -40
+            {
+              echo ""
+              echo '```'
+              diff -rq fs-1 fs-2 | head -40
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi

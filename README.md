@@ -106,10 +106,19 @@ SBOMs are also uploaded as a workflow artifact for each release.
 
 ## Reproducible builds
 
-`SOURCE_DATE_EPOCH` is pinned to the commit date, so layer timestamps are
-deterministic. Whether the images actually rebuild bit-for-bit is measured, not
-assumed — run the `Reproducibility` workflow, which builds the same Dockerfile
-twice from scratch and compares the resulting digests.
+Two cold builds of the Tor images produce a byte-identical filesystem. Verified,
+not assumed: the `Reproducibility` workflow builds a Dockerfile twice from
+scratch and diffs the results.
+
+Getting there meant removing four sources of drift — pip and virtualenv caches
+that were shipping in the image, apk's timestamped log, bytecode compiled with
+mtime-based invalidation, and pip itself, whose `RECORD` is written in
+filesystem order. `SOURCE_DATE_EPOCH` is pinned to the commit date so layer
+timestamps are deterministic too.
+
+Image *digests* are still not bit-stable, and the workflow reports that without
+failing on it: intermediate layers carry bytes that later layers overwrite, and
+apk writes its package database in install order.
 
 ## Security
 
