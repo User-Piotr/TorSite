@@ -1,0 +1,72 @@
+---
+name: Reproducibility
+
+# Builds one image twice from scratch and compares the digests. Run manually:
+# two cold builds are slow, and the answer only changes when a Dockerfile does.
+on:
+  workflow_dispatch:
+    inputs:
+      dockerfile:
+        description: Dockerfile to build twice
+        required: true
+        default: Dockerfile.tor-proxy
+        type: choice
+        options:
+          - Dockerfile.tor-proxy
+          - Dockerfile.tor-backend
+          - Dockerfile.tor-frontend
+          - Dockerfile.nginx
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: build twice and diff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build twice
+        env:
+          DOCKERFILE: ${{ inputs.dockerfile }}
+        run: |
+          epoch=$(git log -1 --pretty=%ct)
+          echo "SOURCE_DATE_EPOCH=$epoch"
+
+          for run in 1 2; do
+            docker buildx build \
+              --no-cache \
+              --provenance=false \
+              --sbom=false \
+              --build-arg "SOURCE_DATE_EPOCH=$epoch" \
+              --build-arg HUGO_BASEURL=http://reproducibility.test \
+              --file "$DOCKERFILE" \
+              --metadata-file "meta-$run.json" \
+              --output type=image,name=reproducibility-probe,push=false \
+              .
+          done
+
+      - name: Compare digests
+        run: |
+          first=$(jq -r '."containerimage.digest"' meta-1.json)
+          second=$(jq -r '."containerimage.digest"' meta-2.json)
+          echo "build 1: $first"
+          echo "build 2: $second"
+          {
+            echo "### Reproducibility: ${{ inputs.dockerfile }}"
+            echo ""
+            echo "- build 1: \`$first\`"
+            echo "- build 2: \`$second\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$first" = "$second" ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "**Reproducible.**" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "**Not reproducible.**" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
