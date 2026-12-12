@@ -14,8 +14,6 @@ jobs:
     name: pre-commit
     runs-on: ubuntu-latest
     steps:
-      # hugo/ is a submodule pointing at a separate repository and the hooks
-      # exclude it, so it is deliberately not checked out.
       - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v7

@@ -117,11 +117,7 @@ jobs:
       - name: Install syft
         uses: anchore/sbom-action/download-syft@v0.24.4
 
-      # Signed and attested by digest, not by tag: a tag can be moved, a
-      # digest cannot. Verify with:
-      #   cosign verify <image>@<digest> \
-      #     --certificate-identity-regexp '^https://github.com/User-Piotr/TorSite/' \
-      #     --certificate-oidc-issuer https://token.actions.githubusercontent.com
+      # Signed by digest, not tag: a tag can be moved, a digest cannot.
       - name: Sign images and attach SBOMs
         env:
           PREFIX: ${{ steps.meta.outputs.image_prefix }}

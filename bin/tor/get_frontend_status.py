@@ -1,13 +1,8 @@
 """Liveness probe for the OnionBalance frontend.
 
-The frontend runs tor, onionbalance and vanguards under supervisord, but the
-probe used to look only at tor's bootstrap phase. OnionBalance could exhaust its
-restarts and stay dead while the container reported healthy, and the published
-descriptor would quietly go stale until the service disappeared.
-
-Processes are read straight from /proc rather than asked of supervisorctl: that
-needs an [rpcinterface] factory, which supervisor 4.3 resolves through
-pkg_resources, which would mean shipping setuptools in a production image.
+The old probe looked only at tor's bootstrap, so a dead onionbalance still
+reported healthy. Processes come from /proc because supervisorctl needs an
+[rpcinterface] factory that supervisor 4.3 resolves through pkg_resources.
 """
 
 import sys
@@ -22,9 +17,9 @@ def running_programs() -> set:
     """
     Collect the program names currently running in this container.
 
-    Both argv[0] and argv[1] are considered, because the venv console scripts
-    appear as "/venv/bin/python /venv/bin/vanguards". Only basenames are used,
-    so a path such as /etc/tor/torrc cannot be mistaken for the tor binary.
+    argv[0] and argv[1] both count: venv console scripts show up as
+    "/venv/bin/python /venv/bin/vanguards". Basenames only, so /etc/tor/torrc
+    cannot be mistaken for the tor binary.
 
     Returns:
         set: basenames of the running programs.

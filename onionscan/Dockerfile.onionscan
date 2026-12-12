@@ -16,12 +16,8 @@ RUN apk add --no-cache \
     libexif-dev=0.6.26-r0 \
     curl=8.23.0-r0
 
-# Pinned to a commit. Upstream s-rah/onionscan has no go.mod, so a modern
-# `go install` cannot build it; this fork added one and is the only route in.
-#
-# GOBIN puts the binary where an unprivileged user can reach it. The previous
-# layout left it in /root/go/bin, which is 0700, so the image shipped a tool
-# the container's own user could not execute.
+# Fork pinned to a commit: upstream s-rah/onionscan has no go.mod. GOBIN keeps
+# the binary reachable — /root/go/bin is 0700 and this runs unprivileged.
 RUN GOBIN=/usr/local/bin go install \
     github.com/CypherpunkSamurai/onionscan@164bc4213296e8dfdfc8d13b326387db37d1fb90
 

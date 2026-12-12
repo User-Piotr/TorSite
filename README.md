@@ -104,14 +104,6 @@ cosign verify-attestation --type spdxjson "$IMAGE" \
 
 SBOMs are also uploaded as a workflow artifact for each release.
 
-## Image hygiene
-
-The Tor images carry no build leftovers: pip and virtualenv caches are not
-written, apk's log is removed, bytecode is compiled with hash-based
-invalidation, and pip itself is uninstalled — nothing at runtime needs a package
-installer. Together that took roughly 15 MB off each image and made two cold
-builds produce a byte-identical filesystem.
-
 ## Security
 
 See [SECURITY.md](SECURITY.md).
