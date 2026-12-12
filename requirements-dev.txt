@@ -1,0 +1,4 @@
+# Lint toolchain. Separate from requirements.txt because the deploy job
+# runs `make install` on the production host.
+pre-commit==4.7.0
+shellcheck-py==0.11.0.1
