@@ -1,6 +1,7 @@
 # TorSite
 
 [![Build](https://github.com/User-Piotr/TorSite/actions/workflows/deploy.yml/badge.svg)](https://github.com/User-Piotr/TorSite/actions/workflows/deploy.yml)
+[![Lint](https://github.com/User-Piotr/TorSite/actions/workflows/lint.yml/badge.svg)](https://github.com/User-Piotr/TorSite/actions/workflows/lint.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 Self-hosted Tor hidden service — OnionBalance, Gluetun (WireGuard), nginx + Hugo static site, Uptime Kuma monitoring. Hardened Docker stack with Vanguard.
@@ -83,6 +84,25 @@ Flow: `Real IP → Mullvad WireGuard → obfs4 Bridge → Tor Guard → Tor Netw
 ```bash
 ./nyx.sh
 ```
+
+## Supply chain
+
+Every released image is signed with cosign (keyless, GitHub OIDC) and carries an
+SPDX SBOM as an attestation. Both are bound to the image digest, not the tag.
+
+```bash
+IMAGE=ghcr.io/user-piotr/torsite/nginx:v1.0.71
+
+cosign verify "$IMAGE" \
+  --certificate-identity-regexp '^https://github.com/User-Piotr/TorSite/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+cosign verify-attestation --type spdxjson "$IMAGE" \
+  --certificate-identity-regexp '^https://github.com/User-Piotr/TorSite/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+SBOMs are also uploaded as a workflow artifact for each release.
 
 ## Security
 

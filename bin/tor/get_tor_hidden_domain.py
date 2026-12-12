@@ -49,7 +49,7 @@ def find_hidden_service_dir(torrc_path: str) -> str:
         logging.error(f"The torrc file at {torrc_path} was not found.")
         sys.exit(1)
 
-    with open(torrc_path, "r") as file:
+    with open(torrc_path) as file:
         for line in file:
             if "HiddenServiceDir" in line:
                 return line.strip().split()[1]
@@ -73,7 +73,7 @@ def get_onion_hostname(hidden_service_dir: str) -> str:
         logging.error(f"The hostname file at {hostname_path} was not found.")
         sys.exit(1)
 
-    with open(hostname_path, "r") as file:
+    with open(hostname_path) as file:
         return file.read().strip()
 
 

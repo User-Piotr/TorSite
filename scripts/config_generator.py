@@ -1,9 +1,7 @@
 import argparse
 import json
-from typing import List
 
-from jinja2 import Environment
-from jinja2 import FileSystemLoader
+from jinja2 import Environment, FileSystemLoader
 
 
 def generate_ob_config(env: Environment, master_onion_address: str) -> None:
@@ -31,7 +29,7 @@ def generate_config(
     env: Environment,
     log_level: str,
     log_location: str,
-    domains: List[str],
+    domains: list[str],
     key_path: str,
 ) -> None:
     """
@@ -79,7 +77,7 @@ def generate_monitor_config(env: Environment, master_onion_address: str) -> None
     """
 
     try:
-        with open("bin/kuma/monitor.json", "r") as file:
+        with open("bin/kuma/monitor.json") as file:
             monitors = json.load(file)
     except FileNotFoundError:
         print("Error: monitor.json file not found.")
@@ -114,7 +112,7 @@ def generate_basic_config(
     socks_host: str,
     socks_port: str,
 ) -> None:
-    
+
     try:
         template = env.get_template("basic_config.template")
         output = template.render(

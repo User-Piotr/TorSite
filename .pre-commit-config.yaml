@@ -1,7 +1,7 @@
 ---
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.6.0
+    rev: v6.0.0
     hooks:
       - id: check-yaml
         name: Check Yaml
@@ -9,6 +9,12 @@ repos:
         name: End of File Fixer
       - id: trailing-whitespace
         name: Trailing Whitespace
+      - id: check-merge-conflict
+        name: Check Merge Conflict
+      - id: check-executables-have-shebangs
+        name: Check Executables Have Shebangs
+      - id: detect-private-key
+        name: Detect Private Key
 
   - repo: https://github.com/iamthefij/docker-pre-commit
     rev: v3.0.1
@@ -23,27 +29,27 @@ repos:
         name: Dockerfile Lint
 
   - repo: https://github.com/hadolint/hadolint
-    rev: v2.12.0
+    rev: v2.16.1
     hooks:
-      - id: hadolint
+      - id: hadolint-docker
         name: Hadolint
         args:
           - --ignore=DL3059
 
   - repo: https://github.com/psf/black
-    rev: 24.4.2
+    rev: 26.12.0
     hooks:
       - id: black
         name: Black
 
-  - repo: https://github.com/asottile/reorder-python-imports
-    rev: v3.13.0
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.7
     hooks:
-      - id: reorder-python-imports
-        name: Reorder Python Imports
+      - id: ruff-check
+        name: Ruff
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.10.0.1
+    rev: v0.11.0.1
     hooks:
       - id: shellcheck
         name: Shellcheck
@@ -54,3 +60,24 @@ repos:
     hooks:
       - id: bashate
         name: Bashate
+
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.38.0
+    hooks:
+      - id: yamllint
+        name: Yamllint
+        args: ["--strict"]
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+        name: Actionlint
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+        name: Gitleaks
+
+exclude: ^hugo/

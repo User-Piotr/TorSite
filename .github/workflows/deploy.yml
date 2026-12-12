@@ -1,3 +1,4 @@
+---
 name: Build and Deploy
 
 on:
@@ -15,6 +16,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write  # keyless cosign signing
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
       image_prefix: ${{ steps.meta.outputs.image_prefix }}
@@ -50,10 +52,13 @@ jobs:
           TAG=${GITHUB_REF#refs/tags/}
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
           REPO=$(echo "${{ github.event.repository.name }}" | tr '[:upper:]' '[:lower:]')
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
-          echo "image_prefix=ghcr.io/${OWNER}/${REPO}" >> $GITHUB_OUTPUT
+          {
+            echo "tag=$TAG"
+            echo "image_prefix=ghcr.io/${OWNER}/${REPO}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Build and push tor-backend
+        id: tor_backend
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -66,6 +71,7 @@ jobs:
           cache-to: type=gha,scope=tor-backend,mode=max
 
       - name: Build and push tor-frontend
+        id: tor_frontend
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -78,6 +84,7 @@ jobs:
           cache-to: type=gha,scope=tor-frontend,mode=max
 
       - name: Build and push tor-proxy
+        id: tor_proxy
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -90,6 +97,7 @@ jobs:
           cache-to: type=gha,scope=tor-proxy,mode=max
 
       - name: Build and push nginx
+        id: nginx
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -102,6 +110,41 @@ jobs:
             HUGO_BASEURL=http://${{ vars.ONION_ADDRESS }}
           cache-from: type=gha,scope=nginx
           cache-to: type=gha,scope=nginx,mode=max
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v4.1.4
+
+      - name: Install syft
+        uses: anchore/sbom-action/download-syft@v0.24.4
+
+      # Signed by digest, not tag: a tag can be moved, a digest cannot.
+      - name: Sign images and attach SBOMs
+        env:
+          PREFIX: ${{ steps.meta.outputs.image_prefix }}
+          DIGESTS: >-
+            tor-backend=${{ steps.tor_backend.outputs.digest }}
+            tor-frontend=${{ steps.tor_frontend.outputs.digest }}
+            tor-proxy=${{ steps.tor_proxy.outputs.digest }}
+            nginx=${{ steps.nginx.outputs.digest }}
+        run: |
+          mkdir -p sbom
+          for entry in $DIGESTS; do
+            name=${entry%%=*}
+            digest=${entry#*=}
+            ref="${PREFIX}/${name}@${digest}"
+            echo "::group::${name}"
+            cosign sign --yes "$ref"
+            syft -o spdx-json "$ref" > "sbom/${name}.spdx.json"
+            cosign attest --yes --type spdxjson \
+              --predicate "sbom/${name}.spdx.json" "$ref"
+            echo "::endgroup::"
+          done
+
+      - name: Upload SBOMs
+        uses: actions/upload-artifact@v7
+        with:
+          name: sbom-${{ steps.meta.outputs.tag }}
+          path: sbom/
 
   deploy:
     name: Deploy
@@ -138,7 +181,7 @@ jobs:
         run: |
           make install
           sudo ./shutdown.sh --remove-images
-          sudo chown -R $(whoami):$(whoami) domain/ 2>/dev/null || true
+          sudo chown -R "$(whoami):$(whoami)" domain/ 2>/dev/null || true
 
       - name: Inject HS keys
         env:

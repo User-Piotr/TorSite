@@ -23,7 +23,7 @@ RUN virtualenv /venv
 ENV PATH="/venv/bin:${PATH}"
 
 # Install packages
-RUN /venv/bin/pip install \
+RUN /venv/bin/pip install --no-cache-dir \
     nyx==2.1.0 \
     stem==1.8.2 \
     vanguards==0.3.1 \
@@ -52,7 +52,16 @@ RUN setfacl -d -m u:tor:rwx /tmp && \
 VOLUME /run/app/
 
 # Run Tor (non-daemon mode)
-USER tor
+# pip is build-only; the import system never writes hash-based bytecode.
+RUN /venv/bin/pip uninstall --yes pip && \
+    find /venv -name __pycache__ -type d -prune -exec rm -rf {} + && \
+    /venv/bin/python -m compileall -q --invalidation-mode checked-hash /venv/lib && \
+    rm -f /venv/lib/python*/site-packages/__pycache__/_virtualenv.cpython-*.pyc
+
+# Build caches and apk's log would otherwise ship.
+RUN rm -rf /root/.cache /var/log/apk.log
+
+USER 100:101
 
 # Specify custom entrypoint
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
