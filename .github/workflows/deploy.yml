@@ -52,10 +52,12 @@ jobs:
           TAG=${GITHUB_REF#refs/tags/}
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
           REPO=$(echo "${{ github.event.repository.name }}" | tr '[:upper:]' '[:lower:]')
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
-          echo "image_prefix=ghcr.io/${OWNER}/${REPO}" >> $GITHUB_OUTPUT
-          # Pins layer timestamps to the commit instead of build time.
-          echo "epoch=$(git log -1 --pretty=%ct)" >> $GITHUB_OUTPUT
+          {
+            echo "tag=$TAG"
+            echo "image_prefix=ghcr.io/${OWNER}/${REPO}"
+            # Pins layer timestamps to the commit instead of build time.
+            echo "epoch=$(git log -1 --pretty=%ct)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Build and push tor-backend
         id: tor_backend
@@ -192,7 +194,7 @@ jobs:
         run: |
           make install
           sudo ./shutdown.sh --remove-images
-          sudo chown -R $(whoami):$(whoami) domain/ 2>/dev/null || true
+          sudo chown -R "$(whoami):$(whoami)" domain/ 2>/dev/null || true
 
       - name: Inject HS keys
         env:
