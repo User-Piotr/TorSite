@@ -88,10 +88,12 @@ Flow: `Real IP → Mullvad WireGuard → obfs4 Bridge → Tor Guard → Tor Netw
 ## Supply chain
 
 Every released image is signed with cosign (keyless, GitHub OIDC) and carries an
-SPDX SBOM as an attestation. Both are bound to the image digest, not the tag.
+SPDX SBOM as an attestation. Both are bound to the image digest, not the tag, and
+both are stored as OCI referrers — **cosign 3 or newer is required to find them**,
+cosign 2 reports `no signatures found`.
 
 ```bash
-IMAGE=ghcr.io/user-piotr/torsite/nginx:v1.0.71
+IMAGE=ghcr.io/user-piotr/torsite/nginx:v1.0.72
 
 cosign verify "$IMAGE" \
   --certificate-identity-regexp '^https://github.com/User-Piotr/TorSite/' \
