@@ -47,7 +47,7 @@ RUN set -eu; \
 
 #####################################################################
 # Static liveness probe: the runtime has no curl and busybox nc has no -U.
-FROM golang:1.27.5-alpine3.24 AS healthcheck
+FROM dhi.io/golang:1.27.5-alpine3.24-dev AS healthcheck
 
 WORKDIR /src
 COPY ./bin/nginx/go.mod ./bin/nginx/healthcheck.go ./
