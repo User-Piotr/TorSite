@@ -16,7 +16,8 @@ jobs:
     permissions:
       contents: read
       packages: write
-      id-token: write  # keyless cosign signing
+      id-token: write     # keyless cosign signing
+      attestations: write  # SLSA provenance
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
       image_prefix: ${{ steps.meta.outputs.image_prefix }}
@@ -139,6 +140,34 @@ jobs:
               --predicate "sbom/${name}.spdx.json" "$ref"
             echo "::endgroup::"
           done
+
+      - name: Attest provenance for tor-backend
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-name: ${{ steps.meta.outputs.image_prefix }}/tor-backend
+          subject-digest: ${{ steps.tor_backend.outputs.digest }}
+          push-to-registry: true
+
+      - name: Attest provenance for tor-frontend
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-name: ${{ steps.meta.outputs.image_prefix }}/tor-frontend
+          subject-digest: ${{ steps.tor_frontend.outputs.digest }}
+          push-to-registry: true
+
+      - name: Attest provenance for tor-proxy
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-name: ${{ steps.meta.outputs.image_prefix }}/tor-proxy
+          subject-digest: ${{ steps.tor_proxy.outputs.digest }}
+          push-to-registry: true
+
+      - name: Attest provenance for nginx
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-name: ${{ steps.meta.outputs.image_prefix }}/nginx
+          subject-digest: ${{ steps.nginx.outputs.digest }}
+          push-to-registry: true
 
       - name: Upload SBOMs
         uses: actions/upload-artifact@v7
