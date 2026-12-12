@@ -20,7 +20,16 @@ jobs:
         with:
           python-version: "3.12"
 
-      - uses: pre-commit/action@v3.0.1
+      # pre-commit/action is unmaintained and pins actions/cache@v4, which the
+      # runner reports as deprecated Node 20.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - run: pip install --requirement requirements.txt
+
+      - run: pre-commit run --all-files --show-diff-on-failure
 
   secrets:
     name: secret scan
