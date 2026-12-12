@@ -55,8 +55,6 @@ jobs:
           {
             echo "tag=$TAG"
             echo "image_prefix=ghcr.io/${OWNER}/${REPO}"
-            # Pins layer timestamps to the commit instead of build time.
-            echo "epoch=$(git log -1 --pretty=%ct)"
           } >> "$GITHUB_OUTPUT"
 
       - name: Build and push tor-backend
@@ -69,8 +67,6 @@ jobs:
           tags: |
             ${{ steps.meta.outputs.image_prefix }}/tor-backend:${{ steps.meta.outputs.tag }}
             ${{ steps.meta.outputs.image_prefix }}/tor-backend:latest
-          build-args: |
-            SOURCE_DATE_EPOCH=${{ steps.meta.outputs.epoch }}
           cache-from: type=gha,scope=tor-backend
           cache-to: type=gha,scope=tor-backend,mode=max
 
@@ -84,8 +80,6 @@ jobs:
           tags: |
             ${{ steps.meta.outputs.image_prefix }}/tor-frontend:${{ steps.meta.outputs.tag }}
             ${{ steps.meta.outputs.image_prefix }}/tor-frontend:latest
-          build-args: |
-            SOURCE_DATE_EPOCH=${{ steps.meta.outputs.epoch }}
           cache-from: type=gha,scope=tor-frontend
           cache-to: type=gha,scope=tor-frontend,mode=max
 
@@ -99,8 +93,6 @@ jobs:
           tags: |
             ${{ steps.meta.outputs.image_prefix }}/tor-proxy:${{ steps.meta.outputs.tag }}
             ${{ steps.meta.outputs.image_prefix }}/tor-proxy:latest
-          build-args: |
-            SOURCE_DATE_EPOCH=${{ steps.meta.outputs.epoch }}
           cache-from: type=gha,scope=tor-proxy
           cache-to: type=gha,scope=tor-proxy,mode=max
 
@@ -115,7 +107,6 @@ jobs:
             ${{ steps.meta.outputs.image_prefix }}/nginx:${{ steps.meta.outputs.tag }}
             ${{ steps.meta.outputs.image_prefix }}/nginx:latest
           build-args: |
-            SOURCE_DATE_EPOCH=${{ steps.meta.outputs.epoch }}
             HUGO_BASEURL=http://${{ vars.ONION_ADDRESS }}
           cache-from: type=gha,scope=nginx
           cache-to: type=gha,scope=nginx,mode=max
