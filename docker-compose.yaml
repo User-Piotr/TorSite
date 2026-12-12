@@ -222,9 +222,7 @@ services:
         target: /etc/tor/vanguards.conf
       - source: ob-config
         target: /etc/tor/ob_config
-        uid: "100"
-        gid: "101"
-        mode: 0600
+        # uid/gid/mode are Swarm-only; entrypoint-backend.sh chmods the copy 600.
     networks:
       - external
     depends_on:
