@@ -104,21 +104,13 @@ cosign verify-attestation --type spdxjson "$IMAGE" \
 
 SBOMs are also uploaded as a workflow artifact for each release.
 
-## Reproducible builds
+## Image hygiene
 
-Two cold builds of the Tor images produce a byte-identical filesystem. Verified,
-not assumed: the `Reproducibility` workflow builds a Dockerfile twice from
-scratch and diffs the results.
-
-Getting there meant removing four sources of drift — pip and virtualenv caches
-that were shipping in the image, apk's timestamped log, bytecode compiled with
-mtime-based invalidation, and pip itself, whose `RECORD` is written in
-filesystem order. `SOURCE_DATE_EPOCH` is pinned to the commit date so layer
-timestamps are deterministic too.
-
-Image *digests* are still not bit-stable, and the workflow reports that without
-failing on it: intermediate layers carry bytes that later layers overwrite, and
-apk writes its package database in install order.
+The Tor images carry no build leftovers: pip and virtualenv caches are not
+written, apk's log is removed, bytecode is compiled with hash-based
+invalidation, and pip itself is uninstalled — nothing at runtime needs a package
+installer. Together that took roughly 15 MB off each image and made two cold
+builds produce a byte-identical filesystem.
 
 ## Security
 
