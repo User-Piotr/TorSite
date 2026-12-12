@@ -1,8 +1,8 @@
 """Liveness probe for the OnionBalance frontend.
 
-The old probe looked only at tor's bootstrap, so a dead onionbalance still
-reported healthy. Processes come from /proc because supervisorctl needs an
-[rpcinterface] factory that supervisor 4.3 resolves through pkg_resources.
+Healthy only when tor has bootstrapped and tor, onionbalance and vanguards each
+have a live process. Processes come from /proc: supervisorctl needs an
+[rpcinterface] factory, which supervisor 4.3 resolves through pkg_resources.
 """
 
 import sys
