@@ -14,7 +14,7 @@
 
 - Vanguards: bandguards + rendguards + circuit close on suspected attack
 - ControlPort: Unix socket only, `CookieAuthentication 1`
-- `ExitRelay 0`, `ExitPolicy reject *:*` on all torrc files
+- `ExitRelay 0` on all torrc files
 
 ## Application
 
