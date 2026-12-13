@@ -126,6 +126,19 @@ if [ "${BUILD:-true}" = "true" ]; then
     BUILD_FLAGS=(--build --force-recreate --pull never)
 fi
 
+# Pulled images must be signed by the release workflow; local builds are not.
+if [ "${BUILD:-true}" != "true" ]; then
+    images=(tor-backend nginx tor-frontend)
+    if [ "${MONITORING:-false}" = "true" ]; then
+        images+=(tor-proxy)
+    fi
+    refs=()
+    for image in "${images[@]}"; do
+        refs+=("${IMAGE_PREFIX:-ghcr.io/user-piotr/torsite}/${image}:${TAG:-latest}")
+    done
+    ./scripts/verify-images.sh "${refs[@]}"
+fi
+
 echo "Running docker-compose..."
 
 # Start backends first — frontend needs their domains to generate config.yaml
